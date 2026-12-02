@@ -1,0 +1,5 @@
+cvxpy
+numpy
+pandas
+matplotlib
+seaborn

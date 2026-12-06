@@ -1,10 +1,11 @@
+# Member 4: Stage 3 — Restoring Convexity (Piecewise Linear)
 import os
 import sys
 import importlib
 import numpy as np
 import pandas as pd
 import cvxpy as cp
-
+# TODO: Load data using load_energy_data() and implement Stage 3 Restored Convex PWL Model
 
 SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_DIR = os.path.dirname(SRC_DIR)

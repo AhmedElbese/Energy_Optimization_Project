@@ -94,10 +94,11 @@ plt.tight_layout()
 plt.savefig(os.path.join(out_dir,"plot2_hourly_load_shifting.png"),dpi=300)
 plt.close()
 
-names=["Baseline","Convex","Restored PWL"]
+names=["Original\n(linear)","Optimized\n(linear)","Original\n(tiered)","Optimized\n(tiered)"]
 costs=[
     baseline_cost,
     problem1.value,
+    float(p @ pwl_points),
     problem3.value
 ]
 plt.figure(figsize=(8,5))

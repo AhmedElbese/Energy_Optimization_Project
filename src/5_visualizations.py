@@ -6,6 +6,7 @@ import cvxpy as cp
 import matplotlib.pyplot as plt
 import seaborn as sns
 from scipy.spatial import ConvexHull
+from scipy.optimize import minimize
 sns.set_theme(style="whitegrid")
 
 src_dir=os.path.dirname(os.path.abspath(__file__))
@@ -154,7 +155,69 @@ plt.legend()
 plt.tight_layout()
 plt.savefig(os.path.join(out_dir,"plot5_dataset_convex_hull.png"),dpi=300)
 plt.close()
+# ===== Plot 6: convexity check with chords (one panel per stage) =====
+funcs=[
+    ("Stage 1: p*x (linear)",lambda v:v,
+     "Curve ON the chord\n-> convex (and concave)"),
+    ("Stage 2: p*sqrt(x)",np.sqrt,
+     "Curve ABOVE the chord\n-> concave -> NOT convex"),
+    ("Stage 3: p*max(3 lines)",
+     lambda v:np.maximum.reduce([v,1.5*v-0.75,2.2*v-2.5]),
+     "Curve BELOW the chord\n-> convex"),
+]
+mid=(x_min+x_max)/2
+fig,axes=plt.subplots(1,3,figsize=(15,4.5))
+for ax,(title,f,note) in zip(axes,funcs):
+    ax.plot(xs,f(xs),label="Cost curve (p = 1)")
+    ax.plot([x_min,x_max],[f(x_min),f(x_max)],"k--",label="Chord")
+    chord_mid=(f(x_min)+f(x_max))/2
+    ax.scatter(mid,f(mid),color="red",zorder=5,label="f(midpoint)")
+    ax.scatter(mid,chord_mid,color="black",zorder=5,label="chord at midpoint")
+    ax.text(0.05,0.95,note,transform=ax.transAxes,va="top")
+    ax.set_title(title)
+    ax.set_xlabel("Consumption (kWh)")
+    ax.set_ylabel("Cost of one hour (p = 1)")
+    ax.legend(loc="lower right",fontsize=8)
+plt.tight_layout()
+plt.savefig(os.path.join(out_dir,"plot6_convexity_chord_test.png"),dpi=300)
+plt.close()
 
+# ===== Plot 7: Stage 2 (non-convex) - local optima from random starts =====
+rng=np.random.default_rng(0)
+f_nc=lambda v:float(p@np.sqrt(v))
+g_nc=lambda v:0.5*p/np.sqrt(v)
+cons_nc=[{"type":"eq","fun":lambda v:np.sum(v)-E_total,
+          "jac":lambda v:np.ones_like(v)}]
+runs=[]
+for _ in range(60):
+    x0=rng.uniform(x_min,x_max,len(p))
+    r=minimize(f_nc,x0,jac=g_nc,bounds=[(x_min,x_max)]*len(p),
+               constraints=cons_nc,method="SLSQP",
+               options={"maxiter":500,"ftol":1e-10})
+    if r.success and abs(np.sum(r.x)-E_total)<1e-6:
+        runs.append((r.fun,r.x))
+runs.sort(key=lambda t:t[0])
+costs_nc=np.array([c for c,_ in runs])
+best_x=runs[0][1]
+worst_x=runs[-1][1]
+fig,(ax1,ax2)=plt.subplots(1,2,figsize=(14,5))
+ax1.scatter(range(1,len(costs_nc)+1),costs_nc)
+ax1.set_xlabel("Random start (sorted by cost)")
+ax1.set_ylabel("Cost reached (p*sqrt(x) tariff)")
+ax1.set_title("Stage 2 (non-convex): different starts -> different local optima")
+ax2.plot(hours,x_orig,marker="o",label="Original")
+ax2.plot(hours,best_x,marker="s",label=f"Best local optimum ({costs_nc.min():.2f})")
+ax2.plot(hours,worst_x,marker="^",label=f"Worst local optimum ({costs_nc.max():.2f})")
+ax2.set_xlabel("Hours")
+ax2.set_ylabel("Consumption (kWh)")
+ax2.set_xticks(hours)
+ax2.set_title("Stage 2: hourly load of two local optima")
+ax2.legend(loc="upper center",bbox_to_anchor=(0.5,-0.15),ncol=3)
+plt.tight_layout()
+plt.savefig(os.path.join(out_dir,"plot7_stage2_local_optima.png"),dpi=300,bbox_inches="tight")
+plt.close()
+print("Stage 2 local optima found:",len(np.unique(np.round(costs_nc,3))),
+      "| cost range:",round(costs_nc.min(),3),"-",round(costs_nc.max(),3))
 print("Figures saved successfully")
 print("Baseline Cost:",round(baseline_cost,2))
 print("Convex Cost:",round(problem1.value,2))
